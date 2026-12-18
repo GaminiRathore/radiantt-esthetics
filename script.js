@@ -237,17 +237,33 @@ if (lb) {
   });
 }
 
-// Forms are display-only until a backend/form service is wired up.
-// Prevent default submission so no data is sent to a non-existent endpoint.
-document.querySelectorAll('form[data-noaction]').forEach(form => {
+// Contact forms hand off to WhatsApp instead of posting anywhere.
+document.querySelectorAll('form[data-whatsapp]').forEach(form => {
   form.addEventListener('submit', e => {
     e.preventDefault();
+    if (!form.reportValidity()) return;
+    const lines = [form.dataset.waIntro || 'Hi, I would like to get in touch.'];
+    form.querySelectorAll('.form-group').forEach(group => {
+      const field = group.querySelector('input, select, textarea');
+      const label = group.querySelector('label');
+      if (!field || !label) return;
+      let value = (field.value || '').trim();
+      if (!value) return;
+      if (field.type === 'date') {
+        const d = new Date(value + 'T00:00:00');
+        if (!isNaN(d)) value = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+      }
+      const name = label.textContent.replace(/\s*\(optional\)\s*/i, '').replace(/[:?]\s*$/, '').trim();
+      lines.push(name + ': ' + value);
+    });
+    const url = 'https://wa.me/' + form.dataset.whatsapp + '?text=' + encodeURIComponent(lines.join('\n'));
+    window.open(url, '_blank', 'noopener');
     const btn = form.querySelector('.btn-submit');
     if (btn && !btn.dataset.done) {
-      const original = btn.textContent;
-      btn.textContent = 'Thank you — we will be in touch';
+      const original = btn.innerHTML;
+      btn.textContent = 'Opening WhatsApp…';
       btn.dataset.done = '1';
-      setTimeout(() => { btn.textContent = original; delete btn.dataset.done; form.reset(); }, 3500);
+      setTimeout(() => { btn.innerHTML = original; delete btn.dataset.done; form.reset(); }, 3000);
     }
   });
 });
